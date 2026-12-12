@@ -66,3 +66,35 @@ print_admin_details() {
     echo "Icecast admin: http://$ip:8000/admin/  (user: $ADMIN_USER)"
     echo "Passwords: $SECRETS_FILE  (or run scripts/passwords.sh show)"
 }
+
+# write_web_config <ip>
+# Tells the web player which address to put in its QR code, so it is right
+# even when the page is opened on the server itself as localhost.
+write_web_config() {
+    cat > "$PROJECT_DIR/web/config.js" <<EOS
+// Written by the start script. Safe to delete.
+window.SILENT_DISCO = { host: "$1", webPort: 8080, streamPort: 8000, streamPath: "/live.mp3" };
+EOS
+}
+
+# pick_audio_device: reads `ffmpeg -f avfoundation -list_devices true -i ""`
+# output on stdin and prints the avfoundation input (":N") to use. Prefers a
+# line-in or external interface over the built-in microphone.
+pick_audio_device() {
+    awk '
+        /AVFoundation audio devices/ { audio = 1; next }
+        /AVFoundation video devices/ { audio = 0 }
+        audio && match($0, /\] \[[0-9]+\] /) {
+            entry = substr($0, RSTART + 2)
+            idx = entry; sub(/^\[/, "", idx); sub(/\].*/, "", idx)
+            name = entry; sub(/^\[[0-9]+\] /, "", name)
+            if (first == "") first = idx
+            if (preferred == "" && tolower(name) ~ /line|external|usb|interface|scarlett|focusrite|behringer|mixer/ \
+                && tolower(name) !~ /macbook|built-in|iphone|continuity|blackhole|zoom|teams/)
+                preferred = idx
+        }
+        END {
+            if (preferred != "") print ":" preferred
+            else if (first != "") print ":" first
+        }'
+}

@@ -103,7 +103,8 @@ silent-disco/
 │   ├── pi-setup.md        ← Raspberry Pi setup instructions
 │   └── mac-setup.md       ← MacBook setup instructions
 ├── web/
-│   └── index.html         ← landing page with QR code and audio player
+│   ├── index.html         ← landing page with QR code and audio player
+│   └── vendor/            ← bundled QR code library
 ├── config/
 │   ├── icecast.xml        ← Icecast2 config template
 │   ├── darkice.cfg        ← DarkIce config template (Pi/Linux)
@@ -150,14 +151,22 @@ templates; the filled-in configs are written to `run/`, also git-ignored.
 ./scripts/passwords.sh rotate   # make new ones, then restart the stream
 ```
 
+## Offline by design
+
+Everything the guests' phones load comes from the server: the player page, the
+QR code library (bundled in `web/vendor/`) and the stream. Nothing needs the
+internet, so it keeps working on a network with no uplink.
+
 ## TODO
 
-- [ ] Write Pi setup guide
-- [ ] Write Mac setup guide
-- [ ] Create web player page with QR code generation
-- [ ] Create Icecast config
-- [ ] Create DarkIce / ffmpeg config
-- [ ] Test on iOS Safari and Android Chrome
-- [ ] Figure out QR code (static with server IP, or mDNS hostname?)
-- [ ] Consider adding a "listener count" display
-- [ ] Battery/power considerations for Pi at festival
+- [x] Pi and Mac setup guides
+- [x] Web player with QR code
+- [x] Icecast and DarkIce configs, generated passwords
+- [ ] Test on real hardware: Pi with a USB sound card, Mac line-in
+- [ ] Test on real phones: iOS Safari (including lock screen), Android Chrome
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The bundled QR code library,
+[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by
+Kazuhiko Arase, is also MIT licensed (notice at the top of the file).

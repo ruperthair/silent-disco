@@ -95,7 +95,7 @@ hostname -I
 ## Display QR code in terminal
 
 ```bash
-qrencode -t ANSIUTF8 "http://$(hostname -I | awk '{print $1}'):8000/live.mp3"
+qrencode -t ANSIUTF8 "http://$(hostname -I | awk '{print $1}'):8080/"
 ```
 
 ## Auto-start on boot (optional)
@@ -128,7 +128,7 @@ sudo systemctl start silent-disco
 
 If running without a display:
 - Print the QR code in advance (once you know the IP)
-- Or use a service like mDNS — guests go to `http://silentdisco.local:8000/`
+- Or use a service like mDNS — guests go to `http://silentdisco.local:8080/`
   (works on iOS natively, Android needs mDNS support which most modern phones have)
 
 ## Power

@@ -89,8 +89,8 @@ python3 -m http.server 8080
 
 Then fullscreen the browser to show the QR code to guests.
 
-The QR code points to: `http://<your-ip>:8000/live.mp3`
-(or to the landing page if serving the web player)
+The QR code points to the player page, `http://<your-ip>:8080/`. Opened
+straight from disk (`file://`) it falls back to the raw stream URL.
 
 ## All-in-one script
 
@@ -100,7 +100,8 @@ The QR code points to: `http://<your-ip>:8000/live.mp3`
 
 This will:
 1. Start Icecast in the background
-2. Detect the audio input device
+2. Pick the audio input: line-in or an external interface if one is connected,
+   otherwise the first device. Override with `AUDIO_INPUT_DEVICE=:N`
 3. Start ffmpeg encoding
 4. Print the stream URL and display a QR code in terminal
 

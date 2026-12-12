@@ -16,8 +16,10 @@ echo ""
 # Get local IP
 LOCAL_IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "localhost")
 STREAM_URL="http://$LOCAL_IP:8000/live.mp3"
+PLAYER_URL="http://$LOCAL_IP:8080/"
 
 echo "Local IP: $LOCAL_IP"
+echo "Player page: $PLAYER_URL"
 echo "Stream URL: $STREAM_URL"
 echo ""
 
@@ -44,8 +46,10 @@ echo "Available audio input devices:"
 ffmpeg -f avfoundation -list_devices true -i "" 2>&1 | grep -A 20 "audio devices" | grep "^\[" || true
 echo ""
 
-# Default to device :0 (built-in), user can override
-AUDIO_DEVICE="${AUDIO_INPUT_DEVICE:-:0}"
+# Pick line-in / an external interface over the built-in mic; override with
+# AUDIO_INPUT_DEVICE=:N
+DETECTED_DEVICE=$(ffmpeg -f avfoundation -list_devices true -i "" 2>&1 | pick_audio_device)
+AUDIO_DEVICE="${AUDIO_INPUT_DEVICE:-${DETECTED_DEVICE:-:0}}"
 echo "Using audio input device: $AUDIO_DEVICE"
 echo "(Set AUDIO_INPUT_DEVICE=:N to change, where N is the device index)"
 echo ""
@@ -53,7 +57,7 @@ echo ""
 # Print QR code to terminal
 echo "=== STREAM QR CODE ==="
 if command -v qrencode &> /dev/null; then
-    qrencode -t ANSIUTF8 "$STREAM_URL"
+    qrencode -t ANSIUTF8 "$PLAYER_URL"
 elif command -v python3 &> /dev/null; then
     python3 -c "
 import urllib.request, sys
@@ -61,19 +65,20 @@ try:
     # Try using qrcode library if installed
     import qrcode
     qr = qrcode.QRCode(box_size=1, border=1)
-    qr.add_data('$STREAM_URL')
+    qr.add_data('$PLAYER_URL')
     qr.print_ascii(invert=True)
 except ImportError:
     print('Install qrencode (brew install qrencode) for terminal QR code')
-    print('Stream URL: $STREAM_URL')
+    print('Player page: $PLAYER_URL')
 "
 fi
 echo ""
-echo "Share this URL with listeners: $STREAM_URL"
+echo "Share this URL with listeners: $PLAYER_URL"
 echo ""
 
 # Serve the web player too
 echo "Starting web player on http://$LOCAL_IP:8080/"
+write_web_config "$LOCAL_IP"
 python3 -m http.server 8080 --directory "$PROJECT_DIR/web" &
 WEB_PID=$!
 echo ""

@@ -14,8 +14,10 @@ echo ""
 # Get local IP
 LOCAL_IP=$(hostname -I | awk '{print $1}')
 STREAM_URL="http://$LOCAL_IP:8000/live.mp3"
+PLAYER_URL="http://$LOCAL_IP:8080/"
 
 echo "Local IP: $LOCAL_IP"
+echo "Player page: $PLAYER_URL"
 echo "Stream URL: $STREAM_URL"
 echo ""
 
@@ -40,14 +42,15 @@ echo ""
 # Print QR code
 echo "=== STREAM QR CODE ==="
 if command -v qrencode &> /dev/null; then
-    qrencode -t ANSIUTF8 "$STREAM_URL"
+    qrencode -t ANSIUTF8 "$PLAYER_URL"
 fi
 echo ""
-echo "Share this URL with listeners: $STREAM_URL"
+echo "Share this URL with listeners: $PLAYER_URL"
 echo ""
 
 # Serve the web player
 echo "Starting web player on http://$LOCAL_IP:8080/"
+write_web_config "$LOCAL_IP"
 python3 -m http.server 8080 --directory "$PROJECT_DIR/web" &
 WEB_PID=$!
 echo "Web player: http://$LOCAL_IP:8080/"

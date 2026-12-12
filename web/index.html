@@ -43,8 +43,15 @@
             margin-bottom: 2rem;
         }
 
-        #qr-code canvas {
+        #qr-code svg {
             display: block;
+            width: 280px;
+            height: 280px;
+        }
+
+        .display-mode #qr-code svg {
+            width: min(55vh, 80vw);
+            height: min(55vh, 80vw);
         }
 
         .player-section {
@@ -122,6 +129,14 @@
             cursor: pointer;
             font-size: 0.8rem;
         }
+
+        /* Guests on phones don't need the display-mode switch, and it
+           overlaps the title on narrow screens */
+        @media (max-width: 600px) {
+            .mode-toggle {
+                display: none;
+            }
+        }
     </style>
 </head>
 <body>
@@ -144,82 +159,99 @@
         <strong id="stream-url"></strong>
     </div>
 
-    <!-- QR code library (lightweight, no dependencies) -->
-    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+    <!-- QR code library, bundled so the page works without internet -->
+    <script src="vendor/qrcode-generator.js"></script>
+    <!-- Written by the start scripts with the server's network address.
+         Missing when the page is opened some other way; that's fine. -->
+    <script src="config.js"></script>
 
     <script>
-        // Configuration — change this to match your server
-        const CONFIG = {
-            // Auto-detect: use current host, or set manually
-            streamHost: window.location.hostname || 'silentdisco.local',
-            streamPort: 8000,
-            streamPath: '/live.mp3',
-        };
+        const server = window.SILENT_DISCO || {};
+        const isLocal = ['', 'localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
-        const streamUrl = `http://${CONFIG.streamHost}:${CONFIG.streamPort}${CONFIG.streamPath}`;
-        const pageUrl = window.location.href;
+        // The address guests should use. On the server's own screen the page is
+        // often opened as localhost, which would be useless in a QR code, so
+        // prefer the address the start script found.
+        const host = server.host || window.location.hostname || 'silentdisco.local';
+        const streamUrl = `http://${host}:${server.streamPort || 8000}${server.streamPath || '/live.mp3'}`;
+        const pageUrl = window.location.protocol === 'file:'
+            ? null
+            : `http://${host}:${server.webPort || window.location.port || 8080}/`;
 
-        // Generate QR code pointing to this page (so guests get the player UI)
-        const qrTarget = pageUrl.includes('file://') ? streamUrl : pageUrl;
+        // QR code points to the player page so guests get the play button.
+        // Opened straight from disk there is no page to share, so fall back to the stream.
+        const qrTarget = pageUrl || streamUrl;
 
-        QRCode.toCanvas(qrTarget, {
-            width: 280,
-            margin: 0,
-            color: { dark: '#1a1a2e', light: '#ffffff' }
-        }, function(error, canvas) {
-            if (error) {
-                console.error(error);
-                document.getElementById('qr-code').textContent = 'QR code failed to load';
-                return;
-            }
-            document.getElementById('qr-code').appendChild(canvas);
-        });
+        try {
+            const qr = qrcode(0, 'M');
+            qr.addData(qrTarget);
+            qr.make();
+            document.getElementById('qr-code').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0 });
+        } catch (e) {
+            console.error(e);
+            document.getElementById('qr-code').textContent = 'QR code failed to load';
+        }
 
         document.getElementById('stream-url').textContent = qrTarget;
+        if (isLocal && !server.host) {
+            document.getElementById('instructions').insertAdjacentHTML('beforeend',
+                '<br><em>This is a local address. Phones can\'t use it: open the page '
+                + 'at the address the start script printed.</em>');
+        }
 
         // Audio player
         let audio = null;
-        let isPlaying = false;
+
+        function setStopped(message) {
+            const btn = document.getElementById('play-btn');
+            btn.innerHTML = '&#9654; Tap to Listen';
+            btn.classList.remove('playing');
+            document.getElementById('status').textContent = message;
+        }
 
         function togglePlay() {
             const btn = document.getElementById('play-btn');
             const status = document.getElementById('status');
 
-            if (isPlaying) {
-                audio.pause();
-                audio.src = '';
+            if (audio) {
+                // Detach first: clearing the source fires an 'error' event that
+                // would otherwise show "Connection failed" after a normal stop.
+                const old = audio;
                 audio = null;
-                isPlaying = false;
-                btn.innerHTML = '&#9654; Tap to Listen';
-                btn.classList.remove('playing');
-                status.textContent = 'Stopped';
-            } else {
-                audio = new Audio(streamUrl);
-                audio.crossOrigin = 'anonymous';
-
-                audio.addEventListener('playing', () => {
-                    status.textContent = 'Streaming live';
-                    btn.innerHTML = '&#9724; Stop';
-                    btn.classList.add('playing');
-                });
-
-                audio.addEventListener('waiting', () => {
-                    status.textContent = 'Buffering...';
-                });
-
-                audio.addEventListener('error', (e) => {
-                    status.textContent = 'Connection failed — is the stream running?';
-                    btn.innerHTML = '&#9654; Tap to Listen';
-                    btn.classList.remove('playing');
-                    isPlaying = false;
-                });
-
-                audio.play().then(() => {
-                    isPlaying = true;
-                }).catch((e) => {
-                    status.textContent = 'Tap again (browser blocked autoplay)';
-                });
+                old.pause();
+                old.removeAttribute('src');
+                old.load();
+                setStopped('Stopped');
+                return;
             }
+
+            // A fresh connection each time so listeners rejoin the live edge
+            // instead of resuming minutes behind.
+            const a = new Audio(streamUrl);
+            audio = a;
+            status.textContent = 'Connecting...';
+
+            a.addEventListener('playing', () => {
+                if (audio !== a) return;
+                status.textContent = 'Streaming live';
+                btn.innerHTML = '&#9724; Stop';
+                btn.classList.add('playing');
+            });
+            a.addEventListener('waiting', () => {
+                if (audio !== a) return;
+                status.textContent = 'Buffering...';
+            });
+            a.addEventListener('error', () => {
+                if (audio !== a) return;
+                audio = null;
+                setStopped('Connection failed — is the stream running?');
+            });
+
+            a.play().catch(() => {
+                if (audio !== a) return;
+                audio = null;
+                setStopped('Couldn\'t start playback — tap again');
+            });
         }
 
         // Display mode toggle (for showing QR on the server screen)
