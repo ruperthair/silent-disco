@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Silent Disco</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            color: #aaa;
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+
+        #qr-code {
+            background: white;
+            padding: 1rem;
+            border-radius: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        #qr-code canvas {
+            display: block;
+        }
+
+        .player-section {
+            text-align: center;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        #play-btn {
+            background: #e94560;
+            color: white;
+            border: none;
+            padding: 1.2rem 3rem;
+            font-size: 1.4rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            margin-bottom: 1rem;
+        }
+
+        #play-btn:hover {
+            background: #ff6b6b;
+        }
+
+        #play-btn:active {
+            transform: scale(0.95);
+        }
+
+        #play-btn.playing {
+            background: #4ecdc4;
+        }
+
+        #status {
+            font-size: 0.9rem;
+            color: #888;
+            margin-top: 1rem;
+        }
+
+        .listeners {
+            margin-top: 2rem;
+            font-size: 1rem;
+            color: #aaa;
+        }
+
+        /* QR display mode (for the server screen) */
+        .display-mode h1 {
+            font-size: 3.5rem;
+        }
+
+        .display-mode #qr-code {
+            padding: 2rem;
+        }
+
+        .display-mode .player-section {
+            display: none;
+        }
+
+        .instructions {
+            margin-top: 1.5rem;
+            font-size: 1rem;
+            color: #ccc;
+            text-align: center;
+            line-height: 1.6;
+        }
+
+        .mode-toggle {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #aaa;
+            padding: 0.5rem 1rem;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+    <button class="mode-toggle" onclick="toggleMode()" aria-label="Toggle display mode">Display Mode</button>
+
+    <h1>Silent Disco</h1>
+    <p class="subtitle">Put on your headphones and tap play</p>
+
+    <div id="qr-code"></div>
+
+    <div class="player-section">
+        <button id="play-btn" onclick="togglePlay()" aria-label="Play or pause audio stream">
+            &#9654; Tap to Listen
+        </button>
+        <p id="status">Ready</p>
+    </div>
+
+    <div class="instructions" id="instructions">
+        Scan the QR code or go to:<br>
+        <strong id="stream-url"></strong>
+    </div>
+
+    <!-- QR code library (lightweight, no dependencies) -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+
+    <script>
+        // Configuration — change this to match your server
+        const CONFIG = {
+            // Auto-detect: use current host, or set manually
+            streamHost: window.location.hostname || 'silentdisco.local',
+            streamPort: 8000,
+            streamPath: '/live.mp3',
+        };
+
+        const streamUrl = `http://${CONFIG.streamHost}:${CONFIG.streamPort}${CONFIG.streamPath}`;
+        const pageUrl = window.location.href;
+
+        // Generate QR code pointing to this page (so guests get the player UI)
+        const qrTarget = pageUrl.includes('file://') ? streamUrl : pageUrl;
+
+        QRCode.toCanvas(qrTarget, {
+            width: 280,
+            margin: 0,
+            color: { dark: '#1a1a2e', light: '#ffffff' }
+        }, function(error, canvas) {
+            if (error) {
+                console.error(error);
+                document.getElementById('qr-code').textContent = 'QR code failed to load';
+                return;
+            }
+            document.getElementById('qr-code').appendChild(canvas);
+        });
+
+        document.getElementById('stream-url').textContent = qrTarget;
+
+        // Audio player
+        let audio = null;
+        let isPlaying = false;
+
+        function togglePlay() {
+            const btn = document.getElementById('play-btn');
+            const status = document.getElementById('status');
+
+            if (isPlaying) {
+                audio.pause();
+                audio.src = '';
+                audio = null;
+                isPlaying = false;
+                btn.innerHTML = '&#9654; Tap to Listen';
+                btn.classList.remove('playing');
+                status.textContent = 'Stopped';
+            } else {
+                audio = new Audio(streamUrl);
+                audio.crossOrigin = 'anonymous';
+
+                audio.addEventListener('playing', () => {
+                    status.textContent = 'Streaming live';
+                    btn.innerHTML = '&#9724; Stop';
+                    btn.classList.add('playing');
+                });
+
+                audio.addEventListener('waiting', () => {
+                    status.textContent = 'Buffering...';
+                });
+
+                audio.addEventListener('error', (e) => {
+                    status.textContent = 'Connection failed — is the stream running?';
+                    btn.innerHTML = '&#9654; Tap to Listen';
+                    btn.classList.remove('playing');
+                    isPlaying = false;
+                });
+
+                audio.play().then(() => {
+                    isPlaying = true;
+                }).catch((e) => {
+                    status.textContent = 'Tap again (browser blocked autoplay)';
+                });
+            }
+        }
+
+        // Display mode toggle (for showing QR on the server screen)
+        function toggleMode() {
+            document.body.classList.toggle('display-mode');
+        }
+    </script>
+</body>
+</html>

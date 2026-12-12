@@ -1,0 +1,53 @@
+<!-- Template: the start scripts fill in the placeholders (NAMES between @ signs) and write
+     the real config to run/icecast.xml. Passwords come from config/secrets.env. -->
+<icecast>
+    <location>Silent Disco</location>
+    <admin>admin@localhost</admin>
+
+    <limits>
+        <clients>100</clients>
+        <sources>2</sources>
+        <queue-size>524288</queue-size>
+        <client-timeout>30</client-timeout>
+        <header-timeout>15</header-timeout>
+        <source-timeout>10</source-timeout>
+        <burst-on-connect>1</burst-on-connect>
+        <burst-size>65535</burst-size>
+    </limits>
+
+    <authentication>
+        <source-password>@SOURCE_PASSWORD@</source-password>
+        <relay-password>@RELAY_PASSWORD@</relay-password>
+        <admin-user>@ADMIN_USER@</admin-user>
+        <admin-password>@ADMIN_PASSWORD@</admin-password>
+    </authentication>
+
+    <hostname>@HOSTNAME@</hostname>
+
+    <listen-socket>
+        <port>8000</port>
+        <bind-address>0.0.0.0</bind-address>
+    </listen-socket>
+
+    <!-- Serve the web player page from here too -->
+    <http-headers>
+        <header name="Access-Control-Allow-Origin" value="*" />
+    </http-headers>
+
+    <fileserve>1</fileserve>
+    <paths>
+        <!-- ICECAST_SHARE: /usr/share/icecast2 on Linux,
+             /opt/homebrew/share/icecast on macOS (Homebrew) -->
+        <basedir>@ICECAST_SHARE@</basedir>
+        <logdir>@LOGDIR@</logdir>
+        <webroot>@ICECAST_SHARE@/web</webroot>
+        <adminroot>@ICECAST_SHARE@/admin</adminroot>
+        <alias source="/" destination="/status.xsl"/>
+    </paths>
+
+    <logging>
+        <accesslog>access.log</accesslog>
+        <errorlog>error.log</errorlog>
+        <loglevel>3</loglevel>
+    </logging>
+</icecast>
